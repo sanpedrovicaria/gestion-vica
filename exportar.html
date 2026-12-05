@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Extractor de PDF con IA</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    body { background: #f4f6fb; }
+    .hero {
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #fff;
+      padding: 2.2rem 0;
+      margin-bottom: 1.8rem;
+    }
+    .card { border: 0; border-radius: 14px; box-shadow: 0 2px 12px rgba(30, 41, 90, .08); }
+    .paso {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 30px; height: 30px; border-radius: 50%;
+      background: #4f46e5; color: #fff; font-weight: 600; margin-right: .6rem;
+    }
+    #zona-drop {
+      border: 2px dashed #a5b4fc; border-radius: 14px; background: #eef2ff;
+      padding: 2rem; text-align: center; cursor: pointer; transition: .2s;
+    }
+    #zona-drop.sobre { background: #e0e7ff; border-color: #4f46e5; }
+    .tabla-resultados td[contenteditable] { min-width: 120px; }
+    .tabla-resultados td[contenteditable]:focus { outline: 2px solid #4f46e5; background: #fff; }
+    .tabla-wrap { max-height: 460px; overflow: auto; }
+    .tabla-wrap thead th { position: sticky; top: 0; background: #e8eaf6; z-index: 1; }
+    #alerta { position: fixed; top: 16px; right: 16px; z-index: 2000; max-width: 380px; }
+  </style>
+</head>
+<body>
+
+  <div id="alerta"></div>
+
+  <div class="hero">
+    <div class="container">
+      <h1 class="h3 mb-1"><i class="bi bi-file-earmark-pdf me-2"></i>Extractor de PDF con IA</h1>
+      <div class="opacity-75">Sube tus PDFs, la IA extrae los datos en columnas y los pasa a Google Sheets.</div>
+    </div>
+  </div>
+
+  <div class="container pb-5">
+
+    <!-- PASO 1: Conexión -->
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h5 mb-3"><span class="paso">1</span>Conexión</h2>
+        <div class="row g-3">
+          <div class="col-md-8">
+            <label class="form-label">URL del Apps Script (Web App)</label>
+            <input type="text" id="url" class="form-control" placeholder="https://script.google.com/macros/s/.../exec">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Clave de acceso</label>
+            <input type="password" id="clave" class="form-control" placeholder="La misma de ACCESS_KEY">
+          </div>
+        </div>
+        <div class="form-text mt-2">Se guarda solo en este navegador. La API key de Gemini NO va aquí, va dentro del Apps Script.</div>
+      </div>
+    </div>
+
+    <!-- PASO 2: Configuración -->
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h5 mb-3"><span class="paso">2</span>Configuración de la extracción</h2>
+        <div class="row g-3">
+          <div class="col-lg-7">
+            <label class="form-label">Prompt (qué debe extraer la IA)</label>
+            <textarea id="prompt" class="form-control" rows="9"
+              placeholder="Ej: Del siguiente PDF extrae los datos del estudiante. El DNI son 8 dígitos. La fecha en formato DD/MM/AAAA..."></textarea>
+          </div>
+          <div class="col-lg-5">
+            <label class="form-label">Columnas (una por línea)</label>
+            <textarea id="columnas" class="form-control" rows="9"
+              placeholder="nombre&#10;dni&#10;fecha&#10;monto"></textarea>
+            <div class="form-text">Serán los encabezados del Google Sheets.</div>
+          </div>
+        </div>
+        <div class="mt-3 d-flex gap-2 align-items-center">
+          <button class="btn btn-outline-primary btn-sm" onclick="guardarConfig(true)"><i class="bi bi-save me-1"></i>Guardar configuración</button>
+          <span class="text-muted small">También se guarda sola al procesar.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PASO 3: PDFs -->
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h5 mb-3"><span class="paso">3</span>Subir PDFs</h2>
+
+        <div id="zona-drop">
+          <i class="bi bi-cloud-arrow-up fs-1 text-primary"></i>
+          <div class="fw-semibold">Arrastra tus PDFs aquí o haz clic para elegirlos</div>
+          <div class="text-muted small">Recomendado: menos de 15 MB por archivo</div>
+          <input type="file" id="input-pdf" accept="application/pdf" multiple hidden>
+        </div>
+
+        <ul class="list-group mt-3" id="lista-archivos"></ul>
+
+        <div class="mt-3 d-flex gap-2 flex-wrap">
+          <button id="btn-procesar" class="btn btn-primary" onclick="procesar()">
+            <i class="bi bi-magic me-1"></i>Extraer datos
+          </button>
+          <button class="btn btn-outline-secondary" onclick="limpiarArchivos()">
+            <i class="bi bi-trash me-1"></i>Limpiar lista
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PASO 4: Resultados -->
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h5 mb-3"><span class="paso">4</span>Resultados <span class="badge bg-secondary" id="total-filas">0</span></h2>
+        <div class="text-muted small mb-2">Puedes corregir cualquier celda haciendo clic sobre ella antes de exportar.</div>
+
+        <div class="tabla-wrap border rounded">
+          <table class="table table-sm table-hover mb-0 tabla-resultados">
+            <thead id="tabla-head"></thead>
+            <tbody id="tabla-body">
+              <tr><td class="text-center text-muted py-4">Aún no hay datos</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="row g-3 mt-2 align-items-end">
+          <div class="col-md-4">
+            <label class="form-label">Nombre del nuevo Google Sheets</label>
+            <input type="text" id="nombre-sheet" class="form-control" value="Datos extraídos de PDF">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">O agregar a un Sheets existente (ID, opcional)</label>
+            <input type="text" id="id-sheet" class="form-control" placeholder="ID del Google Sheets">
+          </div>
+          <div class="col-md-4 d-flex gap-2">
+            <button id="btn-exportar" class="btn btn-success flex-fill" onclick="exportar()">
+              <i class="bi bi-file-earmark-spreadsheet me-1"></i>Pasar a Google Sheets
+            </button>
+            <button class="btn btn-outline-secondary" onclick="descargarCsv()" title="Descargar CSV">
+              <i class="bi bi-download"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="resultado-export" class="mt-3"></div>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+  const LS_KEY = 'extractor_pdf_config';
+  const PAUSA_MS = 4000;      // pausa entre PDFs para no pasar el límite gratuito
+  const MAX_MB = 15;
+
+  var archivos = [];            // { file, estado, mensaje }
+  var filas = [];               // objetos { Archivo, col1, col2... }
+  var columnasResultado = [];   // columnas usadas en la última extracción
+  var procesando = false;
+
+  function $(id) { return document.getElementById(id); }
+
+  // ---------- Alertas ----------
+  function mostrar(msg, tipo) {
+    var div = document.createElement('div');
+    div.className = 'alert alert-' + (tipo || 'info') + ' shadow-sm';
+    div.textContent = msg;
+    $('alerta').appendChild(div);
+    setTimeout(function () { div.remove(); }, 4500);
+  }
+
+  // ---------- Configuración ----------
+  function leerConfig() {
+    return {
+      url: $('url').value.trim(),
+      clave: $('clave').value,
+      prompt: $('prompt').value.trim(),
+      columnas: $('columnas').value.split('\n').map(function (c) { return c.trim(); }).filter(Boolean)
+    };
+  }
+
+  function guardarConfig(avisar) {
+    var cfg = leerConfig();
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      url: cfg.url, clave: cfg.clave, prompt: $('prompt').value, columnas: $('columnas').value
+    }));
+    if (avisar) mostrar('Configuración guardada', 'success');
+  }
+
+  function cargarConfig() {
+    var guardado = localStorage.getItem(LS_KEY);
+    if (!guardado) return;
+    var cfg = JSON.parse(guardado);
+    $('url').value = cfg.url || '';
+    $('clave').value = cfg.clave || '';
+    $('prompt').value = cfg.prompt || '';
+    $('columnas').value = cfg.columnas || '';
+  }
+
+  // ---------- Archivos ----------
+  var zona = $('zona-drop');
+  zona.addEventListener('click', function () { $('input-pdf').click(); });
+  zona.addEventListener('dragover', function (e) { e.preventDefault(); zona.classList.add('sobre'); });
+  zona.addEventListener('dragleave', function () { zona.classList.remove('sobre'); });
+  zona.addEventListener('drop', function (e) {
+    e.preventDefault();
+    zona.classList.remove('sobre');
+    agregarArchivos(e.dataTransfer.files);
+  });
+  $('input-pdf').addEventListener('change', function (e) {
+    agregarArchivos(e.target.files);
+    e.target.value = '';
+  });
+
+  function agregarArchivos(lista) {
+    Array.from(lista).forEach(function (f) {
+      if (f.type !== 'application/pdf') { mostrar(f.name + ' no es un PDF', 'warning'); return; }
+      if (f.size > MAX_MB * 1024 * 1024) { mostrar(f.name + ' pesa más de ' + MAX_MB + ' MB', 'warning'); return; }
+      archivos.push({ file: f, estado: 'pendiente', mensaje: '' });
+    });
+    renderArchivos();
+  }
+
+  function quitarArchivo(i) {
+    if (procesando) return;
+    archivos.splice(i, 1);
+    renderArchivos();
+  }
+
+  function limpiarArchivos() {
+    if (procesando) return;
+    archivos = [];
+    renderArchivos();
+  }
+
+  function renderArchivos() {
+    var ul = $('lista-archivos');
+    ul.innerHTML = '';
+    var colores = { pendiente: 'secondary', procesando: 'primary', listo: 'success', error: 'danger' };
+
+    archivos.forEach(function (a, i) {
+      var li = document.createElement('li');
+      li.className = 'list-group-item d-flex justify-content-between align-items-center';
+
+      var izq = document.createElement('div');
+      var nombre = document.createElement('div');
+      nombre.innerHTML = '<i class="bi bi-file-earmark-pdf text-danger me-2"></i>';
+      nombre.appendChild(document.createTextNode(a.file.name));
+      var peso = document.createElement('small');
+      peso.className = 'text-muted';
+      peso.textContent = (a.file.size / 1024 / 1024).toFixed(2) + ' MB' + (a.mensaje ? ' · ' + a.mensaje : '');
+      izq.appendChild(nombre);
+      izq.appendChild(peso);
+
+      var der = document.createElement('div');
+      der.className = 'd-flex align-items-center gap-2';
+      var badge = document.createElement('span');
+      badge.className = 'badge bg-' + colores[a.estado];
+      badge.textContent = a.estado === 'procesando' ? 'Procesando...' : a.estado;
+      var quitar = document.createElement('button');
+      quitar.className = 'btn btn-sm btn-outline-danger';
+      quitar.innerHTML = '<i class="bi bi-x"></i>';
+      quitar.onclick = function () { quitarArchivo(i); };
+      der.appendChild(badge);
+      der.appendChild(quitar);
+
+      li.appendChild(izq);
+      li.appendChild(der);
+      ul.appendChild(li);
+    });
+  }
+
+  // ---------- Llamadas al Apps Script ----------
+  async function llamar(payload) {
+    var cfg = leerConfig();
+    payload.clave = cfg.clave;
+    // Sin headers para evitar el preflight de CORS con Apps Script
+    var r = await fetch(cfg.url, { method: 'POST', body: JSON.stringify(payload) });
+    return await r.json();
+  }
+
+  function leerBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(reader.result.split(',')[1]); };
+      reader.onerror = function () { reject(new Error('No se pudo leer el archivo')); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function esperar(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  // ---------- Procesar PDFs ----------
+  async function procesar() {
+    if (procesando) return;
+    var cfg = leerConfig();
+
+    if (!cfg.url || !cfg.clave) { mostrar('Completa la URL y la clave en el paso 1', 'warning'); return; }
+    if (!cfg.prompt) { mostrar('Escribe el prompt en el paso 2', 'warning'); return; }
+    if (cfg.columnas.length === 0) { mostrar('Escribe al menos una columna', 'warning'); return; }
+    if (archivos.length === 0) { mostrar('Sube al menos un PDF', 'warning'); return; }
+
+    guardarConfig(false);
+
+    // Si cambiaron las columnas, empiezo una tabla nueva
+    var nuevasColumnas = ['Archivo'].concat(cfg.columnas);
+    if (columnasResultado.join('|') !== nuevasColumnas.join('|')) {
+      columnasResultado = nuevasColumnas;
+      filas = [];
+    }
+
+    procesando = true;
+    $('btn-procesar').disabled = true;
+    $('btn-procesar').innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Procesando...';
+
+    var pendientes = archivos.filter(function (a) { return a.estado !== 'listo'; });
+
+    for (var i = 0; i < pendientes.length; i++) {
+      var a = pendientes[i];
+      a.estado = 'procesando';
+      a.mensaje = '';
+      renderArchivos();
+
+      try {
+        var base64 = await leerBase64(a.file);
+        var res = await llamar({
+          accion: 'extraer',
+          pdfBase64: base64,
+          prompt: cfg.prompt,
+          columnas: cfg.columnas
+        });
+        if (!res.ok) throw new Error(res.error);
+
+        res.filas.forEach(function (f) {
+          var fila = { Archivo: a.file.name };
+          cfg.columnas.forEach(function (c) { fila[c] = f[c]; });
+          filas.push(fila);
+        });
+        a.estado = 'listo';
+        a.mensaje = res.filas.length + ' registro(s)';
+      } catch (err) {
+        a.estado = 'error';
+        a.mensaje = err.message;
+      }
+
+      renderArchivos();
+      renderResultados();
+      if (i < pendientes.length - 1) await esperar(PAUSA_MS);
+    }
+
+    procesando = false;
+    $('btn-procesar').disabled = false;
+    $('btn-procesar').innerHTML = '<i class="bi bi-magic me-1"></i>Extraer datos';
+    mostrar('Proceso terminado', 'success');
+  }
+
+  // ---------- Tabla de resultados ----------
+  function renderResultados() {
+    var head = $('tabla-head');
+    var body = $('tabla-body');
+    head.innerHTML = '';
+    body.innerHTML = '';
+    $('total-filas').textContent = filas.length;
+
+    if (filas.length === 0) {
+      body.innerHTML = '<tr><td class="text-center text-muted py-4">Aún no hay datos</td></tr>';
+      return;
+    }
+
+    var trHead = document.createElement('tr');
+    columnasResultado.forEach(function (c) {
+      var th = document.createElement('th');
+      th.textContent = c;
+      trHead.appendChild(th);
+    });
+    trHead.appendChild(document.createElement('th'));
+    head.appendChild(trHead);
+
+    filas.forEach(function (fila, i) {
+      var tr = document.createElement('tr');
+      columnasResultado.forEach(function (c) {
+        var td = document.createElement('td');
+        td.textContent = fila[c];
+        td.contentEditable = true;
+        td.addEventListener('input', function () { fila[c] = td.textContent; });
+        tr.appendChild(td);
+      });
+      var tdBorrar = document.createElement('td');
+      var btn = document.createElement('button');
+      btn.className = 'btn btn-sm btn-outline-danger border-0';
+      btn.innerHTML = '<i class="bi bi-trash"></i>';
+      btn.onclick = function () { filas.splice(i, 1); renderResultados(); };
+      tdBorrar.appendChild(btn);
+      tr.appendChild(tdBorrar);
+      body.appendChild(tr);
+    });
+  }
+
+  // ---------- Exportar ----------
+  async function exportar() {
+    if (filas.length === 0) { mostrar('No hay datos para exportar', 'warning'); return; }
+
+    var btn = $('btn-exportar');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Creando...';
+
+    try {
+      var res = await llamar({
+        accion: 'exportar',
+        nombre: $('nombre-sheet').value.trim(),
+        spreadsheetId: $('id-sheet').value.trim(),
+        columnas: columnasResultado,
+        filas: filas.map(function (f) {
+          return columnasResultado.map(function (c) { return f[c] === undefined ? '' : f[c]; });
+        })
+      });
+      if (!res.ok) throw new Error(res.error);
+
+      $('resultado-export').innerHTML =
+        '<div class="alert alert-success mb-0">' + res.total + ' fila(s) enviadas. ' +
+        '<a href="' + res.url + '" target="_blank" class="alert-link">Abrir Google Sheets <i class="bi bi-box-arrow-up-right"></i></a></div>';
+      $('id-sheet').value = res.id; // las siguientes veces agrega al mismo Sheets
+      mostrar('Datos enviados a Google Sheets', 'success');
+    } catch (err) {
+      mostrar('Error: ' + err.message, 'danger');
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-file-earmark-spreadsheet me-1"></i>Pasar a Google Sheets';
+  }
+
+  // ---------- CSV ----------
+  function descargarCsv() {
+    if (filas.length === 0) { mostrar('No hay datos para descargar', 'warning'); return; }
+    function celda(v) { return '"' + String(v === undefined ? '' : v).replace(/"/g, '""') + '"'; }
+    var lineas = [columnasResultado.map(celda).join(',')];
+    filas.forEach(function (f) {
+      lineas.push(columnasResultado.map(function (c) { return celda(f[c]); }).join(','));
+    });
+    var blob = new Blob(['﻿' + lineas.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'datos_extraidos.csv';
+    a.click();
+  }
+
+  cargarConfig();
+</script>
+</body>
+</html>
