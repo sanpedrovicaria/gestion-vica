@@ -2,452 +2,854 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Extractor de PDF con IA</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Extractor de PDF con IA · SICA</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   <style>
-    body { background: #f4f6fb; }
-    .hero {
-      background: linear-gradient(135deg, #4f46e5, #7c3aed);
-      color: #fff;
-      padding: 2.2rem 0;
-      margin-bottom: 1.8rem;
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+    :root {
+      --brand-navy: #002266;
+      --brand-accent: #0055ff;
+      --bg-gradient: linear-gradient(135deg, #f8fafd 0%, #e9effd 100%);
+      --surface: #ffffff;
+      --text-main: #1a1c21;
+      --text-muted: #5e6673;
+      --sidebar-width: 260px;
+      --sidebar-collapsed-width: 72px;
     }
-    .card { border: 0; border-radius: 14px; box-shadow: 0 2px 12px rgba(30, 41, 90, .08); }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--bg-gradient);
+      color: var(--text-main);
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ===== Navegación lateral (igual que Registros Sacramentales) ===== */
+    .sidebar {
+      width: var(--sidebar-width);
+      background: var(--surface);
+      border-right: 1px solid rgba(0,0,0,0.05);
+      display: flex;
+      flex-direction: column;
+      padding: 2rem 1.5rem;
+      transition: width 0.3s ease;
+      position: relative;
+    }
+
+    .sidebar.collapsed { width: var(--sidebar-collapsed-width); padding: 2rem 0.5rem; }
+
+    .sidebar.collapsed .sidebar-text,
+    .sidebar.collapsed .sidebar-user-text,
+    .sidebar.collapsed .sidebar-title small,
+    .sidebar.collapsed .sidebar-title h4 span { display: none; }
+
+    .sidebar.collapsed .nav-pill-custom {
+      text-align: center;
+      padding: 0.8rem 0;
+      display: flex;
+      justify-content: center;
+    }
+    .sidebar.collapsed .nav-pill-custom i { margin-right: 0 !important; font-size: 1.2rem; }
+    .sidebar.collapsed .mt-auto .d-flex { justify-content: center; }
+    .sidebar.collapsed .mt-auto .rounded-circle { margin-right: 0 !important; }
+    .sidebar.collapsed .btn-outline-danger { font-size: 0; padding: 0.5rem; }
+    .sidebar.collapsed .btn-outline-danger i { font-size: 1rem; margin-right: 0; }
+
+    .sidebar-toggle-btn {
+      position: absolute;
+      right: -12px;
+      top: 30px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: white;
+      border: 1px solid rgba(0,0,0,0.1);
+      color: var(--brand-navy);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      z-index: 10;
+      font-size: 12px;
+    }
+    .sidebar-toggle-btn:hover { background: var(--brand-navy); color: white; border-color: var(--brand-navy); }
+    .sidebar.collapsed .sidebar-toggle-btn i { transform: rotate(180deg); }
+
+    .nav-pill-custom {
+      border: none;
+      background: transparent;
+      padding: 0.8rem 1rem;
+      border-radius: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-align: left;
+      transition: all 0.3s ease;
+      margin-bottom: 0.5rem;
+      width: 100%;
+    }
+    .nav-pill-custom.active {
+      background: var(--brand-navy);
+      color: white;
+      box-shadow: 0 4px 12px rgba(0,34,102,0.2);
+    }
+    .nav-pill-custom:hover:not(.active) { background: rgba(0,34,102,0.05); color: var(--brand-navy); }
+
+    /* ===== Contenedor principal ===== */
+    .main-content { flex: 1; overflow-y: auto; padding: 2.5rem; }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(10px);
+      border-radius: 24px;
+      border: 1px solid rgba(255,255,255,0.4);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.03);
+    }
+
+    .detail-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .form-control-custom {
+      background: #f1f3f7;
+      border: 2px solid transparent;
+      border-radius: 12px;
+      padding: 0.75rem 1rem;
+      transition: all 0.3s;
+    }
+    .form-control-custom:focus {
+      background: white;
+      border-color: var(--brand-accent);
+      box-shadow: 0 0 0 4px rgba(0,85,255,0.1);
+      outline: none;
+    }
+
+    .btn-primary-custom {
+      background: var(--brand-navy);
+      color: white;
+      border: none;
+      border-radius: 14px;
+      padding: 1rem;
+      font-weight: 700;
+      width: 100%;
+    }
+    .btn-primary-custom:hover { background: #001a4d; color: white; }
+    .btn-primary-custom:disabled { background: var(--brand-navy); opacity: .7; color: white; }
+
+    .btn-action {
+      background: #f1f3f7;
+      color: var(--brand-navy);
+      border: none;
+      border-radius: 10px;
+      padding: 0.5rem 1rem;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .btn-action:hover { background: var(--brand-navy); color: white; }
+
+    .btn-sheet {
+      background-color: #1d8548;
+      color: white;
+      border: none;
+      border-radius: 12px;
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      transition: all 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+    }
+    .btn-sheet:hover:not(:disabled) {
+      background-color: #156536;
+      color: white;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(29, 133, 72, 0.3);
+    }
+    .btn-sheet:disabled { opacity: .7; color: white; }
+
+    /* ===== Pasos ===== */
     .paso {
       display: inline-flex; align-items: center; justify-content: center;
       width: 30px; height: 30px; border-radius: 50%;
-      background: #4f46e5; color: #fff; font-weight: 600; margin-right: .6rem;
+      background: var(--brand-navy); color: #fff; font-weight: 700; font-size: .85rem;
+      margin-right: .7rem;
     }
+
+    /* ===== Zona para soltar PDFs ===== */
     #zona-drop {
-      border: 2px dashed #a5b4fc; border-radius: 14px; background: #eef2ff;
-      padding: 2rem; text-align: center; cursor: pointer; transition: .2s;
+      border: 2px dashed rgba(0,34,102,.25);
+      border-radius: 16px;
+      background: #f1f3f7;
+      padding: 2rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all .2s;
     }
-    #zona-drop.sobre { background: #e0e7ff; border-color: #4f46e5; }
-    .tabla-resultados td[contenteditable] { min-width: 120px; }
-    .tabla-resultados td[contenteditable]:focus { outline: 2px solid #4f46e5; background: #fff; }
-    .tabla-wrap { max-height: 460px; overflow: auto; }
-    .tabla-wrap thead th { position: sticky; top: 0; background: #e8eaf6; z-index: 1; }
+    #zona-drop:hover, #zona-drop.sobre { background: #e9effd; border-color: var(--brand-accent); }
+    #zona-drop i { font-size: 2.2rem; color: var(--brand-accent); }
+
+    .archivo-item {
+      background: var(--surface);
+      border-radius: 14px;
+      padding: .7rem 1rem;
+      margin-top: .6rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .8rem;
+      border: 1px solid rgba(0,0,0,0.04);
+    }
+
+    .badge-estado { font-size: .65rem; letter-spacing: .5px; text-transform: uppercase; padding: .45rem .7rem; border-radius: 999px; }
+    .badge-pendiente { background: #fff4e5; color: #b26a00; border: 1px solid #ffcc80; }
+    .badge-procesando { background: #e9effd; color: var(--brand-accent); border: 1px solid rgba(0,85,255,.25); }
+    .badge-listo { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+    .badge-error { background: #fdecea; color: #b71c1c; border: 1px solid #f5b5b0; }
+
+    /* ===== Tabla de resultados ===== */
+    .table-container {
+      background: var(--surface);
+      border-radius: 20px;
+      overflow: auto;
+      max-height: 460px;
+    }
+    .table { min-width: 600px; }
+    .table thead th {
+      background: #f8fafd;
+      padding: 1rem 1.2rem;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      border: none;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    .table tbody td {
+      padding: .9rem 1.2rem;
+      vertical-align: middle;
+      border-bottom: 1px solid #f1f3f7;
+      font-size: .9rem;
+    }
+    .table tbody td[contenteditable]:focus {
+      outline: 0;
+      background: #fff9e6;
+      box-shadow: inset 0 0 0 2px var(--brand-accent);
+      border-radius: 6px;
+    }
+
+    .empty-state { background: var(--surface); border-radius: 20px; padding: 2.5rem 1.5rem; text-align: center; }
+    .empty-state i.big { font-size: 2.5rem; color: #c3cad8; }
+
+    .modal-success-pdf { border-radius: 30px; border: none; }
+
     #alerta { position: fixed; top: 16px; right: 16px; z-index: 2000; max-width: 380px; }
+    #alerta .alert { border: none; border-radius: 14px; font-weight: 600; }
+
+    /* ===== Menú móvil ===== */
+    .mobile-navbar {
+      display: none;
+      background: var(--surface);
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid rgba(0,0,0,0.05);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .mobile-navbar-brand { display: flex; align-items: center; gap: 10px; }
+    .mobile-navbar-brand i { font-size: 1.5rem; color: var(--brand-navy); }
+    .mobile-navbar-brand span { font-weight: 700; color: var(--brand-navy); font-size: 1.1rem; }
+    .mobile-menu-btn {
+      background: transparent;
+      border: none;
+      font-size: 1.5rem;
+      color: var(--brand-navy);
+      cursor: pointer;
+      padding: 0.5rem;
+      border-radius: 8px;
+      transition: all 0.2s;
+    }
+    .mobile-menu-btn:hover { background: rgba(0,34,102,0.05); }
+
+    .mobile-dropdown-menu {
+      position: fixed;
+      top: 70px;
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      border-radius: 0 0 16px 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+      padding: 0.5rem;
+      z-index: 99;
+      transform: translateY(-100%);
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.3s ease;
+    }
+    .mobile-dropdown-menu.show { transform: translateY(0); opacity: 1; visibility: visible; }
+    .mobile-dropdown-menu .nav-pill-custom { margin-bottom: 0.25rem; width: 100%; text-align: left; }
+
+    @media (max-width: 992px) {
+      body { overflow-y: auto; height: auto; }
+      .sidebar { display: none !important; }
+      .mobile-navbar { display: flex; justify-content: space-between; align-items: center; }
+      .main-content { padding: 1rem; }
+    }
   </style>
 </head>
 <body>
 
   <div id="alerta"></div>
 
-  <div class="hero">
-    <div class="container">
-      <h1 class="h3 mb-1"><i class="bi bi-file-earmark-pdf me-2"></i>Extractor de PDF con IA</h1>
-      <div class="opacity-75">Sube tus PDFs, la IA extrae los datos en columnas y los pasa a Google Sheets.</div>
+  <div id="app-screen" style="display: flex; flex-direction: column; height: 100vh;">
+
+    <!-- Navbar para móvil -->
+    <div class="mobile-navbar">
+      <div class="mobile-navbar-brand">
+        <i class="fas fa-church"></i>
+        <span>SICA</span>
+      </div>
+      <button class="mobile-menu-btn" id="mobile-menu-toggle" onclick="toggleMobileMenu()">
+        <i class="fas fa-bars"></i>
+      </button>
+    </div>
+
+    <div class="mobile-dropdown-menu" id="mobile-dropdown-menu">
+      <a href="portal.html" class="nav-pill-custom d-flex align-items-center" style="text-decoration:none;">
+        <i class="fas fa-arrow-left me-2"></i> Volver al Portal
+      </a>
+      <a href="registros-sacramentales.html" class="nav-pill-custom d-flex align-items-center" style="text-decoration:none;">
+        <i class="fas fa-book me-2"></i> Registros Sacramentales
+      </a>
+      <button class="nav-pill-custom active">
+        <i class="fas fa-file-pdf me-2"></i> Extractor de PDF
+      </button>
+      <div class="border-top my-2"></div>
+      <div class="px-2 py-2">
+        <div class="d-flex align-items-center mb-2">
+          <div class="rounded-circle bg-light p-2 me-2"><i class="fas fa-user text-muted"></i></div>
+          <span class="small fw-bold" id="mobile-user-label">Admin</span>
+        </div>
+        <button onclick="cerrarSesion()" class="btn btn-sm btn-outline-danger w-100 rounded-pill">
+          <i class="fas fa-sign-out-alt me-1"></i> Cerrar Sesión
+        </button>
+      </div>
+    </div>
+
+    <div style="display: flex; flex: 1; overflow: hidden;">
+
+      <!-- Sidebar -->
+      <aside class="sidebar" id="main-sidebar">
+        <div class="sidebar-toggle-btn" onclick="toggleSidebar()">
+          <i class="fas fa-chevron-left"></i>
+        </div>
+
+        <div class="mb-5 px-2 sidebar-title">
+          <h4 class="fw-bold text-parroquia"><i class="fas fa-church me-2"></i><span>SICA</span></h4>
+          <small class="text-muted fw-semibold sidebar-text">Sistema de Archivo</small>
+        </div>
+
+        <a href="portal.html" class="nav-pill-custom d-flex align-items-center" style="text-decoration:none;">
+          <i class="fas fa-arrow-left me-2"></i><span class="sidebar-text">Volver al Portal</span>
+        </a>
+        <a href="registros-sacramentales.html" class="nav-pill-custom d-flex align-items-center" style="text-decoration:none;">
+          <i class="fas fa-book me-2"></i><span class="sidebar-text">Registros</span>
+        </a>
+        <button class="nav-pill-custom active">
+          <i class="fas fa-file-pdf me-2"></i><span class="sidebar-text">Extractor de PDF</span>
+        </button>
+
+        <div class="mt-auto pt-4 border-top">
+          <div class="d-flex align-items-center mb-3">
+            <div class="rounded-circle bg-light p-2 me-2"><i class="fas fa-user text-muted"></i></div>
+            <span class="small fw-bold sidebar-user-text" id="nav-user-label">Admin</span>
+          </div>
+          <button onclick="cerrarSesion()" class="btn btn-sm btn-outline-danger w-100 rounded-pill">
+            <i class="fas fa-sign-out-alt me-1"></i><span class="sidebar-text">Cerrar Sesión</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Contenido -->
+      <main class="main-content">
+
+        <div class="mb-4">
+          <h2 class="fw-bold m-0">Extractor de PDF con IA</h2>
+          <div class="text-muted small mt-1">Sube los PDFs, la IA extrae los datos en columnas y los pasa a Google Sheets.</div>
+        </div>
+
+        <!-- PASO 1 -->
+        <div class="glass-card p-4 mb-4">
+          <h5 class="fw-bold mb-3"><span class="paso">1</span>Acceso</h5>
+          <div class="row g-3">
+            <div class="col-md-5">
+              <label class="detail-label">Clave de acceso</label>
+              <input type="password" id="clave" class="form-control form-control-custom" placeholder="La misma de ACCESS_KEY">
+            </div>
+          </div>
+          <div class="small text-muted mt-2">Se guarda solo en este navegador, así que la escribes una vez.</div>
+        </div>
+
+        <!-- PASO 2 -->
+        <div class="glass-card p-4 mb-4">
+          <h5 class="fw-bold mb-3"><span class="paso">2</span>Configuración de la extracción</h5>
+          <div class="row g-3">
+            <div class="col-lg-7">
+              <label class="detail-label">Prompt (qué debe extraer la IA)</label>
+              <textarea id="prompt" class="form-control form-control-custom" rows="9"
+                placeholder="Ej: Del siguiente PDF extrae los datos de la partida. Las fechas en formato DD/MM/AAAA..."></textarea>
+            </div>
+            <div class="col-lg-5">
+              <label class="detail-label">Columnas (una por línea)</label>
+              <textarea id="columnas" class="form-control form-control-custom" rows="9"
+                placeholder="nombres&#10;apellidos&#10;fecha_bautizo&#10;libro"></textarea>
+              <div class="small text-muted mt-1">Serán los encabezados del Google Sheets.</div>
+            </div>
+          </div>
+          <button class="btn btn-action mt-3" onclick="guardarConfig(true)">
+            <i class="fas fa-save me-1"></i> Guardar configuración
+          </button>
+        </div>
+
+        <!-- PASO 3 -->
+        <div class="glass-card p-4 mb-4">
+          <h5 class="fw-bold mb-3"><span class="paso">3</span>Subir PDFs</h5>
+
+          <div id="zona-drop">
+            <i class="fas fa-cloud-upload-alt mb-2 d-block"></i>
+            <div class="fw-bold">Arrastra tus PDFs aquí o haz clic para elegirlos</div>
+            <div class="text-muted small">Recomendado: menos de 15 MB por archivo</div>
+            <input type="file" id="input-pdf" accept="application/pdf" multiple hidden>
+          </div>
+
+          <div id="lista-archivos"></div>
+
+          <div class="d-flex gap-2 flex-wrap mt-3">
+            <button id="btn-procesar" class="btn btn-primary-custom" style="width:auto; padding:.75rem 1.75rem;" onclick="procesar()">
+              <i class="fas fa-magic me-2"></i>Extraer datos
+            </button>
+            <button class="btn btn-action" onclick="limpiarArchivos()">
+              <i class="fas fa-eraser me-1"></i> Limpiar lista
+            </button>
+          </div>
+        </div>
+
+        <!-- PASO 4 -->
+        <div class="glass-card p-4 mb-4">
+          <h5 class="fw-bold mb-1"><span class="paso">4</span>Resultados</h5>
+          <div class="fw-bold mb-1 mt-3" style="color:var(--brand-navy);" id="total-filas">0 registros</div>
+          <div class="small text-muted mb-3">Puedes corregir cualquier celda haciendo clic sobre ella antes de pasar los datos a Google Sheets.</div>
+
+          <div id="empty-state" class="empty-state shadow-sm">
+            <i class="fas fa-folder-open big mb-3 d-block"></i>
+            <h6 class="fw-bold mb-1">Aún no hay datos</h6>
+            <p class="text-muted small mb-0">Sube un PDF y pulsa "Extraer datos".</p>
+          </div>
+
+          <div id="table-container" class="table-container shadow-sm d-none">
+            <table class="table mb-0 table-hover">
+              <thead id="tabla-head"></thead>
+              <tbody id="tabla-body"></tbody>
+            </table>
+          </div>
+
+          <div class="row g-3 mt-2 align-items-end">
+            <div class="col-md-4">
+              <label class="detail-label">Nombre del nuevo Google Sheets</label>
+              <input type="text" id="nombre-sheet" class="form-control form-control-custom" value="Datos extraídos de PDF">
+            </div>
+            <div class="col-md-4">
+              <label class="detail-label">O agregar a un Sheets existente (ID, opcional)</label>
+              <input type="text" id="id-sheet" class="form-control form-control-custom" placeholder="ID del Google Sheets">
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+              <button id="btn-exportar" class="btn-sheet flex-fill" onclick="exportar()">
+                <i class="fas fa-file-excel"></i> Pasar a Google Sheets
+              </button>
+              <button class="btn btn-action" onclick="descargarCsv()" title="Descargar CSV">
+                <i class="fas fa-download"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </main>
     </div>
   </div>
 
-  <div class="container pb-5">
-
-    <!-- PASO 1: Conexión -->
-    <div class="card mb-4">
-      <div class="card-body">
-        <h2 class="h5 mb-3"><span class="paso">1</span>Acceso</h2>
-        <div class="row g-3">
-          <div class="col-md-5">
-            <label class="form-label">Clave de acceso</label>
-            <input type="password" id="clave" class="form-control" placeholder="La misma de ACCESS_KEY">
+  <!-- Modal de éxito -->
+  <div class="modal fade" id="exportOkModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content modal-success-pdf p-4 text-center border-0 shadow-lg">
+        <div class="mb-4">
+          <div class="rounded-circle bg-success bg-opacity-10 d-inline-flex p-4 mb-3">
+            <i class="fas fa-check-circle fa-4x text-success"></i>
           </div>
+          <h3 class="fw-bold">Datos enviados</h3>
+          <p class="text-muted" id="export-ok-texto"></p>
         </div>
-        <div class="form-text mt-2">Se guarda solo en este navegador, así que la escribes una vez.</div>
-      </div>
-    </div>
-
-    <!-- PASO 2: Configuración -->
-    <div class="card mb-4">
-      <div class="card-body">
-        <h2 class="h5 mb-3"><span class="paso">2</span>Configuración de la extracción</h2>
-        <div class="row g-3">
-          <div class="col-lg-7">
-            <label class="form-label">Prompt (qué debe extraer la IA)</label>
-            <textarea id="prompt" class="form-control" rows="9"
-              placeholder="Ej: Del siguiente PDF extrae los datos del estudiante. El DNI son 8 dígitos. La fecha en formato DD/MM/AAAA..."></textarea>
-          </div>
-          <div class="col-lg-5">
-            <label class="form-label">Columnas (una por línea)</label>
-            <textarea id="columnas" class="form-control" rows="9"
-              placeholder="nombre&#10;dni&#10;fecha&#10;monto"></textarea>
-            <div class="form-text">Serán los encabezados del Google Sheets.</div>
-          </div>
-        </div>
-        <div class="mt-3 d-flex gap-2 align-items-center">
-          <button class="btn btn-outline-primary btn-sm" onclick="guardarConfig(true)"><i class="bi bi-save me-1"></i>Guardar configuración</button>
-          <span class="text-muted small">También se guarda sola al procesar.</span>
+        <div class="d-grid gap-2">
+          <a href="#" id="btn-open-sheet" target="_blank" class="btn btn-primary-custom py-3">
+            <i class="fas fa-external-link-alt me-2"></i>Abrir Google Sheets
+          </a>
+          <button class="btn btn-light rounded-4 py-2 fw-bold" data-bs-dismiss="modal">Cerrar</button>
         </div>
       </div>
     </div>
-
-    <!-- PASO 3: PDFs -->
-    <div class="card mb-4">
-      <div class="card-body">
-        <h2 class="h5 mb-3"><span class="paso">3</span>Subir PDFs</h2>
-
-        <div id="zona-drop">
-          <i class="bi bi-cloud-arrow-up fs-1 text-primary"></i>
-          <div class="fw-semibold">Arrastra tus PDFs aquí o haz clic para elegirlos</div>
-          <div class="text-muted small">Recomendado: menos de 15 MB por archivo</div>
-          <input type="file" id="input-pdf" accept="application/pdf" multiple hidden>
-        </div>
-
-        <ul class="list-group mt-3" id="lista-archivos"></ul>
-
-        <div class="mt-3 d-flex gap-2 flex-wrap">
-          <button id="btn-procesar" class="btn btn-primary" onclick="procesar()">
-            <i class="bi bi-magic me-1"></i>Extraer datos
-          </button>
-          <button class="btn btn-outline-secondary" onclick="limpiarArchivos()">
-            <i class="bi bi-trash me-1"></i>Limpiar lista
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- PASO 4: Resultados -->
-    <div class="card mb-4">
-      <div class="card-body">
-        <h2 class="h5 mb-3"><span class="paso">4</span>Resultados <span class="badge bg-secondary" id="total-filas">0</span></h2>
-        <div class="text-muted small mb-2">Puedes corregir cualquier celda haciendo clic sobre ella antes de exportar.</div>
-
-        <div class="tabla-wrap border rounded">
-          <table class="table table-sm table-hover mb-0 tabla-resultados">
-            <thead id="tabla-head"></thead>
-            <tbody id="tabla-body">
-              <tr><td class="text-center text-muted py-4">Aún no hay datos</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="row g-3 mt-2 align-items-end">
-          <div class="col-md-4">
-            <label class="form-label">Nombre del nuevo Google Sheets</label>
-            <input type="text" id="nombre-sheet" class="form-control" value="Datos extraídos de PDF">
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">O agregar a un Sheets existente (ID, opcional)</label>
-            <input type="text" id="id-sheet" class="form-control" placeholder="ID del Google Sheets">
-          </div>
-          <div class="col-md-4 d-flex gap-2">
-            <button id="btn-exportar" class="btn btn-success flex-fill" onclick="exportar()">
-              <i class="bi bi-file-earmark-spreadsheet me-1"></i>Pasar a Google Sheets
-            </button>
-            <button class="btn btn-outline-secondary" onclick="descargarCsv()" title="Descargar CSV">
-              <i class="bi bi-download"></i>
-            </button>
-          </div>
-        </div>
-
-        <div id="resultado-export" class="mt-3"></div>
-      </div>
-    </div>
-
   </div>
 
-<script>
-  // PEGA AQUÍ la URL de tu Apps Script (la que termina en /exec)
-  const URL_SCRIPT = 'PEGA_AQUI_LA_URL_DE_TU_APPS_SCRIPT';
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="backend.js"></script>
+  <script>
+    // PEGA AQUÍ la URL de tu Apps Script (la que termina en /exec)
+    const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbyiFao36Cgrfe7IHyevzx81euc_yK17-6BAjxIP1XJ7cIEZ0U_3lcM4Zfx2xB9aPqNrUA/exec';
 
-  const LS_KEY = 'extractor_pdf_config';
-  const PAUSA_MS = 4000;      // pausa entre PDFs para no pasar el límite gratuito
-  const MAX_MB = 15;
+    const LS_KEY = 'extractor_pdf_config';
+    const PAUSA_MS = 4000;      // pausa entre PDFs para no pasar el límite gratuito
+    const MAX_MB = 15;
 
-  var archivos = [];            // { file, estado, mensaje }
-  var filas = [];               // objetos { Archivo, col1, col2... }
-  var columnasResultado = [];   // columnas usadas en la última extracción
-  var procesando = false;
+    let archivos = [];            // { file, estado, mensaje }
+    let filas = [];               // objetos { Archivo, col1, col2... }
+    let columnasResultado = [];   // columnas usadas en la última extracción
+    let procesando = false;
+    let modalExito;
 
-  function $(id) { return document.getElementById(id); }
+    function $(id) { return document.getElementById(id); }
 
-  // ---------- Alertas ----------
-  function mostrar(msg, tipo) {
-    var div = document.createElement('div');
-    div.className = 'alert alert-' + (tipo || 'info') + ' shadow-sm';
-    div.textContent = msg;
-    $('alerta').appendChild(div);
-    setTimeout(function () { div.remove(); }, 4500);
-  }
-
-  // ---------- Configuración ----------
-  function leerConfig() {
-    return {
-      clave: $('clave').value,
-      prompt: $('prompt').value.trim(),
-      columnas: $('columnas').value.split('\n').map(function (c) { return c.trim(); }).filter(Boolean)
-    };
-  }
-
-  function guardarConfig(avisar) {
-    var cfg = leerConfig();
-    localStorage.setItem(LS_KEY, JSON.stringify({
-      clave: cfg.clave, prompt: $('prompt').value, columnas: $('columnas').value
-    }));
-    if (avisar) mostrar('Configuración guardada', 'success');
-  }
-
-  function cargarConfig() {
-    var guardado = localStorage.getItem(LS_KEY);
-    if (!guardado) return;
-    var cfg = JSON.parse(guardado);
-    $('clave').value = cfg.clave || '';
-    $('prompt').value = cfg.prompt || '';
-    $('columnas').value = cfg.columnas || '';
-  }
-
-  // ---------- Archivos ----------
-  var zona = $('zona-drop');
-  zona.addEventListener('click', function () { $('input-pdf').click(); });
-  zona.addEventListener('dragover', function (e) { e.preventDefault(); zona.classList.add('sobre'); });
-  zona.addEventListener('dragleave', function () { zona.classList.remove('sobre'); });
-  zona.addEventListener('drop', function (e) {
-    e.preventDefault();
-    zona.classList.remove('sobre');
-    agregarArchivos(e.dataTransfer.files);
-  });
-  $('input-pdf').addEventListener('change', function (e) {
-    agregarArchivos(e.target.files);
-    e.target.value = '';
-  });
-
-  function agregarArchivos(lista) {
-    Array.from(lista).forEach(function (f) {
-      if (f.type !== 'application/pdf') { mostrar(f.name + ' no es un PDF', 'warning'); return; }
-      if (f.size > MAX_MB * 1024 * 1024) { mostrar(f.name + ' pesa más de ' + MAX_MB + ' MB', 'warning'); return; }
-      archivos.push({ file: f, estado: 'pendiente', mensaje: '' });
-    });
-    renderArchivos();
-  }
-
-  function quitarArchivo(i) {
-    if (procesando) return;
-    archivos.splice(i, 1);
-    renderArchivos();
-  }
-
-  function limpiarArchivos() {
-    if (procesando) return;
-    archivos = [];
-    renderArchivos();
-  }
-
-  function renderArchivos() {
-    var ul = $('lista-archivos');
-    ul.innerHTML = '';
-    var colores = { pendiente: 'secondary', procesando: 'primary', listo: 'success', error: 'danger' };
-
-    archivos.forEach(function (a, i) {
-      var li = document.createElement('li');
-      li.className = 'list-group-item d-flex justify-content-between align-items-center';
-
-      var izq = document.createElement('div');
-      var nombre = document.createElement('div');
-      nombre.innerHTML = '<i class="bi bi-file-earmark-pdf text-danger me-2"></i>';
-      nombre.appendChild(document.createTextNode(a.file.name));
-      var peso = document.createElement('small');
-      peso.className = 'text-muted';
-      peso.textContent = (a.file.size / 1024 / 1024).toFixed(2) + ' MB' + (a.mensaje ? ' · ' + a.mensaje : '');
-      izq.appendChild(nombre);
-      izq.appendChild(peso);
-
-      var der = document.createElement('div');
-      der.className = 'd-flex align-items-center gap-2';
-      var badge = document.createElement('span');
-      badge.className = 'badge bg-' + colores[a.estado];
-      badge.textContent = a.estado === 'procesando' ? 'Procesando...' : a.estado;
-      var quitar = document.createElement('button');
-      quitar.className = 'btn btn-sm btn-outline-danger';
-      quitar.innerHTML = '<i class="bi bi-x"></i>';
-      quitar.onclick = function () { quitarArchivo(i); };
-      der.appendChild(badge);
-      der.appendChild(quitar);
-
-      li.appendChild(izq);
-      li.appendChild(der);
-      ul.appendChild(li);
-    });
-  }
-
-  // ---------- Llamadas al Apps Script ----------
-  async function llamar(payload) {
-    var cfg = leerConfig();
-    payload.clave = cfg.clave;
-    // Sin headers para evitar el preflight de CORS con Apps Script
-    var r = await fetch(URL_SCRIPT, { method: 'POST', body: JSON.stringify(payload) });
-    return await r.json();
-  }
-
-  function leerBase64(file) {
-    return new Promise(function (resolve, reject) {
-      var reader = new FileReader();
-      reader.onload = function () { resolve(reader.result.split(',')[1]); };
-      reader.onerror = function () { reject(new Error('No se pudo leer el archivo')); };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  function esperar(ms) {
-    return new Promise(function (resolve) { setTimeout(resolve, ms); });
-  }
-
-  // ---------- Procesar PDFs ----------
-  async function procesar() {
-    if (procesando) return;
-    var cfg = leerConfig();
-
-    if (!cfg.clave) { mostrar('Escribe la clave de acceso en el paso 1', 'warning'); return; }
-    if (!cfg.prompt) { mostrar('Escribe el prompt en el paso 2', 'warning'); return; }
-    if (cfg.columnas.length === 0) { mostrar('Escribe al menos una columna', 'warning'); return; }
-    if (archivos.length === 0) { mostrar('Sube al menos un PDF', 'warning'); return; }
-
-    guardarConfig(false);
-
-    // Si cambiaron las columnas, empiezo una tabla nueva
-    var nuevasColumnas = ['Archivo'].concat(cfg.columnas);
-    if (columnasResultado.join('|') !== nuevasColumnas.join('|')) {
-      columnasResultado = nuevasColumnas;
-      filas = [];
+    // ---------- Menús (igual que en Registros) ----------
+    function toggleSidebar() {
+      const sidebar = $('main-sidebar');
+      sidebar.classList.toggle('collapsed');
+      localStorage.setItem('sidebarCollapsed', sidebar.classList.contains('collapsed'));
     }
 
-    procesando = true;
-    $('btn-procesar').disabled = true;
-    $('btn-procesar').innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Procesando...';
+    function toggleMobileMenu() {
+      const menu = $('mobile-dropdown-menu');
+      menu.classList.toggle('show');
+      const icono = document.querySelector('#mobile-menu-toggle i');
+      icono.classList.toggle('fa-bars', !menu.classList.contains('show'));
+      icono.classList.toggle('fa-times', menu.classList.contains('show'));
+    }
 
-    var pendientes = archivos.filter(function (a) { return a.estado !== 'listo'; });
+    function cerrarSesion() {
+      Backend.cerrarSesion();
+    }
 
-    for (var i = 0; i < pendientes.length; i++) {
-      var a = pendientes[i];
-      a.estado = 'procesando';
-      a.mensaje = '';
+    // ---------- Alertas ----------
+    function mostrar(msg, tipo) {
+      const div = document.createElement('div');
+      div.className = 'alert alert-' + (tipo || 'info') + ' shadow-sm';
+      div.textContent = msg;
+      $('alerta').appendChild(div);
+      setTimeout(function () { div.remove(); }, 4500);
+    }
+
+    // ---------- Configuración ----------
+    function leerConfig() {
+      return {
+        clave: $('clave').value,
+        prompt: $('prompt').value.trim(),
+        columnas: $('columnas').value.split('\n').map(function (c) { return c.trim(); }).filter(Boolean)
+      };
+    }
+
+    function guardarConfig(avisar) {
+      localStorage.setItem(LS_KEY, JSON.stringify({
+        clave: $('clave').value, prompt: $('prompt').value, columnas: $('columnas').value
+      }));
+      if (avisar) mostrar('Configuración guardada', 'success');
+    }
+
+    function cargarConfig() {
+      const guardado = localStorage.getItem(LS_KEY);
+      if (!guardado) return;
+      const cfg = JSON.parse(guardado);
+      $('clave').value = cfg.clave || '';
+      $('prompt').value = cfg.prompt || '';
+      $('columnas').value = cfg.columnas || '';
+    }
+
+    // ---------- Archivos ----------
+    const zona = $('zona-drop');
+    zona.addEventListener('click', function () { $('input-pdf').click(); });
+    zona.addEventListener('dragover', function (e) { e.preventDefault(); zona.classList.add('sobre'); });
+    zona.addEventListener('dragleave', function () { zona.classList.remove('sobre'); });
+    zona.addEventListener('drop', function (e) {
+      e.preventDefault();
+      zona.classList.remove('sobre');
+      agregarArchivos(e.dataTransfer.files);
+    });
+    $('input-pdf').addEventListener('change', function (e) {
+      agregarArchivos(e.target.files);
+      e.target.value = '';
+    });
+
+    function agregarArchivos(lista) {
+      Array.from(lista).forEach(function (f) {
+        if (f.type !== 'application/pdf') { mostrar(f.name + ' no es un PDF', 'warning'); return; }
+        if (f.size > MAX_MB * 1024 * 1024) { mostrar(f.name + ' pesa más de ' + MAX_MB + ' MB', 'warning'); return; }
+        archivos.push({ file: f, estado: 'pendiente', mensaje: '' });
+      });
       renderArchivos();
+    }
+
+    function quitarArchivo(i) {
+      if (procesando) return;
+      archivos.splice(i, 1);
+      renderArchivos();
+    }
+
+    function limpiarArchivos() {
+      if (procesando) return;
+      archivos = [];
+      renderArchivos();
+    }
+
+    function renderArchivos() {
+      const cont = $('lista-archivos');
+      cont.innerHTML = '';
+
+      archivos.forEach(function (a, i) {
+        const item = document.createElement('div');
+        item.className = 'archivo-item';
+
+        const izq = document.createElement('div');
+        izq.style.minWidth = '0';
+        const nombre = document.createElement('div');
+        nombre.className = 'fw-semibold small text-truncate';
+        nombre.innerHTML = '<i class="fas fa-file-pdf text-danger me-2"></i>';
+        nombre.appendChild(document.createTextNode(a.file.name));
+        const peso = document.createElement('small');
+        peso.className = 'text-muted';
+        peso.textContent = (a.file.size / 1024 / 1024).toFixed(2) + ' MB' + (a.mensaje ? ' · ' + a.mensaje : '');
+        izq.appendChild(nombre);
+        izq.appendChild(peso);
+
+        const der = document.createElement('div');
+        der.className = 'd-flex align-items-center gap-2';
+        const badge = document.createElement('span');
+        badge.className = 'badge badge-estado badge-' + a.estado;
+        badge.textContent = a.estado === 'procesando' ? 'Procesando...' : a.estado;
+        const quitar = document.createElement('button');
+        quitar.className = 'btn btn-action btn-sm text-danger';
+        quitar.innerHTML = '<i class="fas fa-times"></i>';
+        quitar.onclick = function () { quitarArchivo(i); };
+        der.appendChild(badge);
+        der.appendChild(quitar);
+
+        item.appendChild(izq);
+        item.appendChild(der);
+        cont.appendChild(item);
+      });
+    }
+
+    // ---------- Llamadas al Apps Script ----------
+    async function llamar(payload) {
+      payload.clave = leerConfig().clave;
+      // Sin headers para evitar el preflight de CORS con Apps Script
+      const r = await fetch(URL_SCRIPT, { method: 'POST', body: JSON.stringify(payload) });
+      return await r.json();
+    }
+
+    function leerBase64(file) {
+      return new Promise(function (resolve, reject) {
+        const reader = new FileReader();
+        reader.onload = function () { resolve(reader.result.split(',')[1]); };
+        reader.onerror = function () { reject(new Error('No se pudo leer el archivo')); };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function esperar(ms) {
+      return new Promise(function (resolve) { setTimeout(resolve, ms); });
+    }
+
+    // ---------- Procesar PDFs ----------
+    async function procesar() {
+      if (procesando) return;
+      const cfg = leerConfig();
+
+      if (!cfg.clave) { mostrar('Escribe la clave de acceso en el paso 1', 'warning'); return; }
+      if (!cfg.prompt) { mostrar('Escribe el prompt en el paso 2', 'warning'); return; }
+      if (cfg.columnas.length === 0) { mostrar('Escribe al menos una columna', 'warning'); return; }
+      if (archivos.length === 0) { mostrar('Sube al menos un PDF', 'warning'); return; }
+
+      guardarConfig(false);
+
+      // Si cambiaron las columnas, empiezo una tabla nueva
+      const nuevasColumnas = ['Archivo'].concat(cfg.columnas);
+      if (columnasResultado.join('|') !== nuevasColumnas.join('|')) {
+        columnasResultado = nuevasColumnas;
+        filas = [];
+      }
+
+      procesando = true;
+      $('btn-procesar').disabled = true;
+      $('btn-procesar').innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Procesando...';
+
+      const pendientes = archivos.filter(function (a) { return a.estado !== 'listo'; });
+
+      for (let i = 0; i < pendientes.length; i++) {
+        const a = pendientes[i];
+        a.estado = 'procesando';
+        a.mensaje = '';
+        renderArchivos();
+
+        try {
+          const base64 = await leerBase64(a.file);
+          const res = await llamar({
+            accion: 'extraer',
+            pdfBase64: base64,
+            prompt: cfg.prompt,
+            columnas: cfg.columnas
+          });
+          if (!res.ok) throw new Error(res.error);
+
+          res.filas.forEach(function (f) {
+            const fila = { Archivo: a.file.name };
+            cfg.columnas.forEach(function (c) { fila[c] = f[c]; });
+            filas.push(fila);
+          });
+          a.estado = 'listo';
+          a.mensaje = res.filas.length + ' registro(s)';
+        } catch (err) {
+          a.estado = 'error';
+          a.mensaje = err.message;
+        }
+
+        renderArchivos();
+        renderResultados();
+        if (i < pendientes.length - 1) await esperar(PAUSA_MS);
+      }
+
+      procesando = false;
+      $('btn-procesar').disabled = false;
+      $('btn-procesar').innerHTML = '<i class="fas fa-magic me-2"></i>Extraer datos';
+      mostrar('Proceso terminado', 'success');
+    }
+
+    // ---------- Tabla de resultados ----------
+    function renderResultados() {
+      const head = $('tabla-head');
+      const body = $('tabla-body');
+      head.innerHTML = '';
+      body.innerHTML = '';
+      $('total-filas').textContent = filas.length + (filas.length === 1 ? ' registro' : ' registros');
+
+      const vacio = filas.length === 0;
+      $('empty-state').classList.toggle('d-none', !vacio);
+      $('table-container').classList.toggle('d-none', vacio);
+      if (vacio) return;
+
+      const trHead = document.createElement('tr');
+      columnasResultado.forEach(function (c) {
+        const th = document.createElement('th');
+        th.textContent = c;
+        trHead.appendChild(th);
+      });
+      trHead.appendChild(document.createElement('th'));
+      head.appendChild(trHead);
+
+      filas.forEach(function (fila, i) {
+        const tr = document.createElement('tr');
+        columnasResultado.forEach(function (c) {
+          const td = document.createElement('td');
+          td.textContent = fila[c];
+          td.contentEditable = true;
+          td.addEventListener('input', function () { fila[c] = td.textContent; });
+          tr.appendChild(td);
+        });
+        const tdBorrar = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-action btn-sm text-danger';
+        btn.innerHTML = '<i class="fas fa-trash"></i>';
+        btn.title = 'Quitar fila';
+        btn.onclick = function () { filas.splice(i, 1); renderResultados(); };
+        tdBorrar.appendChild(btn);
+        tr.appendChild(tdBorrar);
+        body.appendChild(tr);
+      });
+    }
+
+    // ---------- Exportar ----------
+    async function exportar() {
+      if (filas.length === 0) { mostrar('No hay datos para exportar', 'warning'); return; }
+
+      const btn = $('btn-exportar');
+      const originalHTML = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Enviando...';
 
       try {
-        var base64 = await leerBase64(a.file);
-        var res = await llamar({
-          accion: 'extraer',
-          pdfBase64: base64,
-          prompt: cfg.prompt,
-          columnas: cfg.columnas
+        const res = await llamar({
+          accion: 'exportar',
+          nombre: $('nombre-sheet').value.trim(),
+          spreadsheetId: $('id-sheet').value.trim(),
+          columnas: columnasResultado,
+          filas: filas.map(function (f) {
+            return columnasResultado.map(function (c) { return f[c] === undefined ? '' : f[c]; });
+          })
         });
         if (!res.ok) throw new Error(res.error);
 
-        res.filas.forEach(function (f) {
-          var fila = { Archivo: a.file.name };
-          cfg.columnas.forEach(function (c) { fila[c] = f[c]; });
-          filas.push(fila);
-        });
-        a.estado = 'listo';
-        a.mensaje = res.filas.length + ' registro(s)';
+        $('export-ok-texto').textContent = res.total + ' fila(s) enviadas a Google Sheets.';
+        $('btn-open-sheet').href = res.url;
+        $('id-sheet').value = res.id; // las siguientes veces agrega al mismo Sheets
+        modalExito.show();
       } catch (err) {
-        a.estado = 'error';
-        a.mensaje = err.message;
+        mostrar('Error: ' + err.message, 'danger');
       }
 
-      renderArchivos();
-      renderResultados();
-      if (i < pendientes.length - 1) await esperar(PAUSA_MS);
+      btn.disabled = false;
+      btn.innerHTML = originalHTML;
     }
 
-    procesando = false;
-    $('btn-procesar').disabled = false;
-    $('btn-procesar').innerHTML = '<i class="bi bi-magic me-1"></i>Extraer datos';
-    mostrar('Proceso terminado', 'success');
-  }
-
-  // ---------- Tabla de resultados ----------
-  function renderResultados() {
-    var head = $('tabla-head');
-    var body = $('tabla-body');
-    head.innerHTML = '';
-    body.innerHTML = '';
-    $('total-filas').textContent = filas.length;
-
-    if (filas.length === 0) {
-      body.innerHTML = '<tr><td class="text-center text-muted py-4">Aún no hay datos</td></tr>';
-      return;
-    }
-
-    var trHead = document.createElement('tr');
-    columnasResultado.forEach(function (c) {
-      var th = document.createElement('th');
-      th.textContent = c;
-      trHead.appendChild(th);
-    });
-    trHead.appendChild(document.createElement('th'));
-    head.appendChild(trHead);
-
-    filas.forEach(function (fila, i) {
-      var tr = document.createElement('tr');
-      columnasResultado.forEach(function (c) {
-        var td = document.createElement('td');
-        td.textContent = fila[c];
-        td.contentEditable = true;
-        td.addEventListener('input', function () { fila[c] = td.textContent; });
-        tr.appendChild(td);
+    // ---------- CSV ----------
+    function descargarCsv() {
+      if (filas.length === 0) { mostrar('No hay datos para descargar', 'warning'); return; }
+      function celda(v) { return '"' + String(v === undefined ? '' : v).replace(/"/g, '""') + '"'; }
+      const lineas = [columnasResultado.map(celda).join(',')];
+      filas.forEach(function (f) {
+        lineas.push(columnasResultado.map(function (c) { return celda(f[c]); }).join(','));
       });
-      var tdBorrar = document.createElement('td');
-      var btn = document.createElement('button');
-      btn.className = 'btn btn-sm btn-outline-danger border-0';
-      btn.innerHTML = '<i class="bi bi-trash"></i>';
-      btn.onclick = function () { filas.splice(i, 1); renderResultados(); };
-      tdBorrar.appendChild(btn);
-      tr.appendChild(tdBorrar);
-      body.appendChild(tr);
-    });
-  }
-
-  // ---------- Exportar ----------
-  async function exportar() {
-    if (filas.length === 0) { mostrar('No hay datos para exportar', 'warning'); return; }
-
-    var btn = $('btn-exportar');
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Creando...';
-
-    try {
-      var res = await llamar({
-        accion: 'exportar',
-        nombre: $('nombre-sheet').value.trim(),
-        spreadsheetId: $('id-sheet').value.trim(),
-        columnas: columnasResultado,
-        filas: filas.map(function (f) {
-          return columnasResultado.map(function (c) { return f[c] === undefined ? '' : f[c]; });
-        })
-      });
-      if (!res.ok) throw new Error(res.error);
-
-      $('resultado-export').innerHTML =
-        '<div class="alert alert-success mb-0">' + res.total + ' fila(s) enviadas. ' +
-        '<a href="' + res.url + '" target="_blank" class="alert-link">Abrir Google Sheets <i class="bi bi-box-arrow-up-right"></i></a></div>';
-      $('id-sheet').value = res.id; // las siguientes veces agrega al mismo Sheets
-      mostrar('Datos enviados a Google Sheets', 'success');
-    } catch (err) {
-      mostrar('Error: ' + err.message, 'danger');
+      const blob = new Blob(['﻿' + lineas.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'datos_extraidos.csv';
+      a.click();
     }
 
-    btn.disabled = false;
-    btn.innerHTML = '<i class="bi bi-file-earmark-spreadsheet me-1"></i>Pasar a Google Sheets';
-  }
+    // ---------- Inicio ----------
+    document.addEventListener('DOMContentLoaded', async function () {
+      // Misma sesión que el resto del sistema: si no hay sesión, vuelve al login
+      const usuario = await Backend.requerirSesion();
+      if (!usuario) return;
 
-  // ---------- CSV ----------
-  function descargarCsv() {
-    if (filas.length === 0) { mostrar('No hay datos para descargar', 'warning'); return; }
-    function celda(v) { return '"' + String(v === undefined ? '' : v).replace(/"/g, '""') + '"'; }
-    var lineas = [columnasResultado.map(celda).join(',')];
-    filas.forEach(function (f) {
-      lineas.push(columnasResultado.map(function (c) { return celda(f[c]); }).join(','));
+      modalExito = new bootstrap.Modal($('exportOkModal'));
+
+      const nombreUsuario = (localStorage.getItem('usuarioParroquia') || 'ADMIN').toUpperCase();
+      $('nav-user-label').innerText = nombreUsuario;
+      $('mobile-user-label').innerText = nombreUsuario;
+
+      if (localStorage.getItem('sidebarCollapsed') === 'true') {
+        $('main-sidebar').classList.add('collapsed');
+      }
+
+      cargarConfig();
     });
-    var blob = new Blob(['﻿' + lineas.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'datos_extraidos.csv';
-    a.click();
-  }
-
-  cargarConfig();
-</script>
+  </script>
 </body>
 </html>
