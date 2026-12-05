@@ -48,18 +48,14 @@
     <!-- PASO 1: Conexión -->
     <div class="card mb-4">
       <div class="card-body">
-        <h2 class="h5 mb-3"><span class="paso">1</span>Conexión</h2>
+        <h2 class="h5 mb-3"><span class="paso">1</span>Acceso</h2>
         <div class="row g-3">
-          <div class="col-md-8">
-            <label class="form-label">URL del Apps Script (Web App)</label>
-            <input type="text" id="url" class="form-control" placeholder="https://script.google.com/macros/s/.../exec">
-          </div>
-          <div class="col-md-4">
+          <div class="col-md-5">
             <label class="form-label">Clave de acceso</label>
             <input type="password" id="clave" class="form-control" placeholder="La misma de ACCESS_KEY">
           </div>
         </div>
-        <div class="form-text mt-2">Se guarda solo en este navegador. La API key de Gemini NO va aquí, va dentro del Apps Script.</div>
+        <div class="form-text mt-2">Se guarda solo en este navegador, así que la escribes una vez.</div>
       </div>
     </div>
 
@@ -153,6 +149,9 @@
   </div>
 
 <script>
+  // PEGA AQUÍ la URL de tu Apps Script (la que termina en /exec)
+  const URL_SCRIPT = 'PEGA_AQUI_LA_URL_DE_TU_APPS_SCRIPT';
+
   const LS_KEY = 'extractor_pdf_config';
   const PAUSA_MS = 4000;      // pausa entre PDFs para no pasar el límite gratuito
   const MAX_MB = 15;
@@ -176,7 +175,6 @@
   // ---------- Configuración ----------
   function leerConfig() {
     return {
-      url: $('url').value.trim(),
       clave: $('clave').value,
       prompt: $('prompt').value.trim(),
       columnas: $('columnas').value.split('\n').map(function (c) { return c.trim(); }).filter(Boolean)
@@ -186,7 +184,7 @@
   function guardarConfig(avisar) {
     var cfg = leerConfig();
     localStorage.setItem(LS_KEY, JSON.stringify({
-      url: cfg.url, clave: cfg.clave, prompt: $('prompt').value, columnas: $('columnas').value
+      clave: cfg.clave, prompt: $('prompt').value, columnas: $('columnas').value
     }));
     if (avisar) mostrar('Configuración guardada', 'success');
   }
@@ -195,7 +193,6 @@
     var guardado = localStorage.getItem(LS_KEY);
     if (!guardado) return;
     var cfg = JSON.parse(guardado);
-    $('url').value = cfg.url || '';
     $('clave').value = cfg.clave || '';
     $('prompt').value = cfg.prompt || '';
     $('columnas').value = cfg.columnas || '';
@@ -279,7 +276,7 @@
     var cfg = leerConfig();
     payload.clave = cfg.clave;
     // Sin headers para evitar el preflight de CORS con Apps Script
-    var r = await fetch(cfg.url, { method: 'POST', body: JSON.stringify(payload) });
+    var r = await fetch(URL_SCRIPT, { method: 'POST', body: JSON.stringify(payload) });
     return await r.json();
   }
 
@@ -301,7 +298,7 @@
     if (procesando) return;
     var cfg = leerConfig();
 
-    if (!cfg.url || !cfg.clave) { mostrar('Completa la URL y la clave en el paso 1', 'warning'); return; }
+    if (!cfg.clave) { mostrar('Escribe la clave de acceso en el paso 1', 'warning'); return; }
     if (!cfg.prompt) { mostrar('Escribe el prompt en el paso 2', 'warning'); return; }
     if (cfg.columnas.length === 0) { mostrar('Escribe al menos una columna', 'warning'); return; }
     if (archivos.length === 0) { mostrar('Sube al menos un PDF', 'warning'); return; }
